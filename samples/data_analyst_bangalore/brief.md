@@ -1,14 +1,14 @@
 # Talent Market Brief — Data Analyst, Bangalore
 
 ## Summary
-Analysed 100 unique Data Analyst postings in Bangalore. Demand is driven by Multi Recruit and the most requested skill is SQL. Salary data is available for 38 postings.
+The Bangalore Data Analyst market comprises 100 postings, with 30 posted within the last 30 days and demand spread across many employers rather than concentrated in one organisation. SQL is the leading skill, followed by Python, Excel and Power BI, while salary is disclosed in only 38 postings with a median of USD 11,700 per year.
 
 ## Key Insights
-- **[High · 100 postings]** 100 unique postings were found for Data Analyst in Bangalore.
-- **[High · 30 postings]** 30 of 100 dated postings (30.0%) were published in the last 30 days (median age 79.9 days).
-- **[Medium · 10 postings]** Top hiring employers: Multi Recruit (5), EXL (3), Smiths Detection (2).
-- **[High · 38 postings]** Median advertised pay is $11,700 per year (middle 50%: $9,000–$16,800), based on 38 postings that disclose salary (38.0% of all postings).
-- **[Medium · 21 postings]** Most requested skills: SQL (21), Python (10), Excel (7), Power BI (6), Tableau (4).
+- **[High · 21 postings]** SQL is the most in-demand skill, appearing in 21 of 100 postings.
+- **[High · 10 postings]** Python is the second most requested skill, appearing in 10 postings.
+- **[High · 38 postings]** Salary was disclosed in only 38 of 100 postings, with a median of USD 11,700 per year.
+- **[High · 30 postings]** 30 postings were posted within the last 30 days, indicating ongoing recent demand.
+- **[Medium · 5 postings]** Demand is fragmented, with the top employer Multi Recruit accounting for only 5 postings.
 
 ## Recommendation
 - **Suggested title:** Data Analyst
@@ -16,7 +16,7 @@ Analysed 100 unique Data Analyst postings in Bangalore. Demand is driven by Mult
 - **Top skills:** SQL, Python, Excel, Power BI, Tableau
 
 ## Hiring Outlook
-**Competitive** — High posting volume (100 ads, 84 employers) signals strong competition for talent.
+**Competitive** — 30 recent postings in 30 days across fragmented employers show active competition for candidates in Bangalore.
 
 ## Run Notes
 - **Original request:** Data Analyst, Bangalore

@@ -1,30 +1,30 @@
 {
-  "summary": "Analysed 100 unique Data Analyst postings in Bangalore. Demand is driven by Multi Recruit and the most requested skill is SQL. Salary data is available for 38 postings.",
+  "summary": "The Bangalore Data Analyst market comprises 100 postings, with 30 posted within the last 30 days and demand spread across many employers rather than concentrated in one organisation. SQL is the leading skill, followed by Python, Excel and Power BI, while salary is disclosed in only 38 postings with a median of USD 11,700 per year.",
   "insights": [
     {
-      "description": "100 unique postings were found for Data Analyst in Bangalore.",
+      "description": "SQL is the most in-demand skill, appearing in 21 of 100 postings.",
       "confidence": "High",
-      "posting_count": 100
+      "posting_count": 21
     },
     {
-      "description": "30 of 100 dated postings (30.0%) were published in the last 30 days (median age 79.9 days).",
+      "description": "Python is the second most requested skill, appearing in 10 postings.",
       "confidence": "High",
-      "posting_count": 30
-    },
-    {
-      "description": "Top hiring employers: Multi Recruit (5), EXL (3), Smiths Detection (2).",
-      "confidence": "Medium",
       "posting_count": 10
     },
     {
-      "description": "Median advertised pay is $11,700 per year (middle 50%: $9,000–$16,800), based on 38 postings that disclose salary (38.0% of all postings).",
+      "description": "Salary was disclosed in only 38 of 100 postings, with a median of USD 11,700 per year.",
       "confidence": "High",
       "posting_count": 38
     },
     {
-      "description": "Most requested skills: SQL (21), Python (10), Excel (7), Power BI (6), Tableau (4).",
+      "description": "30 postings were posted within the last 30 days, indicating ongoing recent demand.",
+      "confidence": "High",
+      "posting_count": 30
+    },
+    {
+      "description": "Demand is fragmented, with the top employer Multi Recruit accounting for only 5 postings.",
       "confidence": "Medium",
-      "posting_count": 21
+      "posting_count": 5
     }
   ],
   "recommendation": {
@@ -40,7 +40,7 @@
   },
   "hiring_outlook": {
     "verdict": "Competitive",
-    "reason": "High posting volume (100 ads, 84 employers) signals strong competition for talent."
+    "reason": "30 recent postings in 30 days across fragmented employers show active competition for candidates in Bangalore."
   },
   "run_notes": {
     "original_request": "Data Analyst, Bangalore",

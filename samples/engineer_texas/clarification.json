@@ -1,9 +1,11 @@
 {
   "request": "Engineer, Texas",
   "clarification_questions": [
-    "What type of Engineer are you targeting (e.g. software, data, mechanical)?"
+    "What type of engineering role are you looking for (e.g., software, mechanical, electrical, or civil)?",
+    "Is there a specific city in Texas you prefer, or are you open to remote roles?"
   ],
   "user_answers": [
-    "Software Engineer"
+    "Software Engineer",
+    "Austin"
   ]
 }

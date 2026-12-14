@@ -1,54 +1,56 @@
 {
-  "summary": "Analysed 100 unique Software Engineer postings in Texas. Demand is driven by SpaceX and the most requested skill is C++. Salary data is available for 100 postings.",
+  "summary": "Austin has 100 Software Engineer postings, with 55 posted within the last 30 days and a median age of 19.2 days. Compensation is disclosed in all 100 postings, with a median of USD 139,819 per year. Demand is led by Elastic with 12 postings, while the top skills Linux and Python each appear in only 7 postings, indicating a fragmented skill landscape.",
   "insights": [
     {
-      "description": "100 unique postings were found for Software Engineer in Texas.",
+      "description": "Elastic is the leading employer with 12 postings, ahead of Oracle Corporation with 6 postings.",
+      "confidence": "High",
+      "posting_count": 12
+    },
+    {
+      "description": "All 100 postings disclose compensation, with a median of USD 139,819 and an interquartile range of USD 121,958 to USD 184,969 per year.",
       "confidence": "High",
       "posting_count": 100
     },
     {
-      "description": "67 of 100 dated postings (67.0%) were published in the last 30 days (median age 10.4 days).",
+      "description": "55 postings were posted within 30 days, including 17 within 7 days, showing recent active demand.",
       "confidence": "High",
-      "posting_count": 67
+      "posting_count": 55
     },
     {
-      "description": "Top hiring employers: SpaceX (17), Levi, Ray & Shoup (9), Harris Corporation (7).",
-      "confidence": "High",
-      "posting_count": 33
+      "description": "Linux and Python are the joint top skills, each appearing in 7 postings.",
+      "confidence": "Medium",
+      "posting_count": 7
     },
     {
-      "description": "Median advertised pay is $132,874 per year (middle 50%: $114,718–$172,873), based on 100 postings that disclose salary (100.0% of all postings).",
-      "confidence": "High",
-      "posting_count": 100
-    },
-    {
-      "description": "Most requested skills: C++ (9), Java (8), Linux (6), Machine Learning (4), dbt (4).",
-      "confidence": "Low",
-      "posting_count": 9
+      "description": "C++ and Java each appear in 6 postings.",
+      "confidence": "Medium",
+      "posting_count": 6
     }
   ],
   "recommendation": {
     "suggested_title": "Software Engineer",
-    "salary_band": "$114,718 – $172,873 per year (USD; median $132,874)",
+    "salary_band": "$121,958 – $184,969 per year (USD; median $139,819)",
     "top_skills": [
+      "Linux",
+      "Python",
       "C++",
       "Java",
-      "Linux",
-      "Machine Learning",
-      "dbt"
+      "Machine Learning"
     ]
   },
   "hiring_outlook": {
     "verdict": "Competitive",
-    "reason": "High posting volume (100 ads, 37 employers) signals strong competition for talent."
+    "reason": "55 of 100 postings were posted within 30 days, indicating active competition for Software Engineer candidates in Austin."
   },
   "run_notes": {
     "original_request": "Engineer, Texas",
     "clarification_questions": [
-      "What type of Engineer are you targeting (e.g. software, data, mechanical)?"
+      "What type of engineering role are you looking for (e.g., software, mechanical, electrical, or civil)?",
+      "Is there a specific city in Texas you prefer, or are you open to remote roles?"
     ],
     "user_answers": [
-      "Software Engineer"
+      "Software Engineer",
+      "Austin"
     ],
     "total_postings_analyzed": 100,
     "search_retries": 0,

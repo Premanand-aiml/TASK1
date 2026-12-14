@@ -130,13 +130,15 @@ Copy `.env.example` to `.env` and fill it in:
 | `ADZUNA_APP_ID` | Free Adzuna app id — https://developer.adzuna.com/ |
 | `ADZUNA_APP_KEY` | Free Adzuna app key |
 | `LLM_API_KEY` | API key for any OpenAI-compatible endpoint |
-| `LLM_BASE_URL` | e.g. `https://opencode.ai/inference/openai/v1` |
-| `LLM_MODEL` | e.g. `deepseek-v4.1-flash-free` |
+| `LLM_BASE_URL` | e.g. `https://openrouter.ai/api/v1` |
+| `LLM_MODEL` | a tool-capable free TEXT model, e.g. `meta/muse-ember-1.1:free` |
 | `MIN_POSTINGS` | Default `10` — "enough" threshold |
 | `BATCH_SIZE` | Default `200` |
 | `MAX_SEARCH_RETRIES` | Default `2` |
 
 The LLM layer is provider-agnostic: OpenCode, OpenRouter, OpenAI, or Gemini's OpenAI bridge all work by changing those three `LLM_*` values. **No code changes required.**
+
+> **Free-model tip:** OpenRouter's free models share an upstream pool and are sometimes rate-limited (HTTP 429). If a run seems to ignore the LLM, swap `LLM_MODEL` to another tool-capable free text model (e.g. `recursive/flint-v1.1:free`, `nvidia/nemotron-3-ultra-550b-a55b:free`, `openrouter/free`) and re-run. The agent always falls back to deterministic analysis rather than crashing.
 
 > Without `LLM_API_KEY` the agent still runs end-to-end using real Adzuna data and deterministic analysis. The LLM adds request parsing/tool-calling and narrative interpretation when a key is present.
 

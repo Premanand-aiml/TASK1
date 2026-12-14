@@ -26,6 +26,11 @@ def get_llm(temperature: float = 0.0) -> ChatOpenAI | None:
         api_key=settings.llm_api_key,
         base_url=settings.llm_base_url,
         temperature=temperature,
-        timeout=60,
+        timeout=90,
         max_retries=2,
+        # OpenRouter recommends attribution headers; harmless for other providers.
+        default_headers={
+            "HTTP-Referer": "https://github.com/talent-market-scout",
+            "X-Title": "Talent Market Scout Agent",
+        },
     )
