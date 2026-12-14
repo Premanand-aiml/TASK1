@@ -1,0 +1,16 @@
+# Core agent stack
+langgraph>=0.2.0
+langchain>=0.3.0
+langchain-core>=0.3.0
+langchain-openai>=0.2.0
+
+# Data / config
+pydantic>=2.7.0
+python-dotenv>=1.0.0
+requests>=2.31.0
+
+# Tests
+pytest>=8.0.0
+
+# Optional UI (install only if core CLI works and time allows)
+# streamlit>=1.35.0

@@ -1,0 +1,9 @@
+{
+  "request": "Engineer, Texas",
+  "clarification_questions": [
+    "What type of Engineer are you targeting (e.g. software, data, mechanical)?"
+  ],
+  "user_answers": [
+    "Software Engineer"
+  ]
+}

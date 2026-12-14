@@ -1,0 +1,64 @@
+{
+  "summary": "Analysed 100 unique Software Engineer postings in Texas. Demand is driven by SpaceX and the most requested skill is C++. Salary data is available for 100 postings.",
+  "insights": [
+    {
+      "description": "100 unique postings were found for Software Engineer in Texas.",
+      "confidence": "High",
+      "posting_count": 100
+    },
+    {
+      "description": "67 of 100 dated postings (67.0%) were published in the last 30 days (median age 10.4 days).",
+      "confidence": "High",
+      "posting_count": 67
+    },
+    {
+      "description": "Top hiring employers: SpaceX (17), Levi, Ray & Shoup (9), Harris Corporation (7).",
+      "confidence": "High",
+      "posting_count": 33
+    },
+    {
+      "description": "Median advertised pay is $132,874 per year (middle 50%: $114,718–$172,873), based on 100 postings that disclose salary (100.0% of all postings).",
+      "confidence": "High",
+      "posting_count": 100
+    },
+    {
+      "description": "Most requested skills: C++ (9), Java (8), Linux (6), Machine Learning (4), dbt (4).",
+      "confidence": "Low",
+      "posting_count": 9
+    }
+  ],
+  "recommendation": {
+    "suggested_title": "Software Engineer",
+    "salary_band": "$114,718 – $172,873 per year (USD; median $132,874)",
+    "top_skills": [
+      "C++",
+      "Java",
+      "Linux",
+      "Machine Learning",
+      "dbt"
+    ]
+  },
+  "hiring_outlook": {
+    "verdict": "Competitive",
+    "reason": "High posting volume (100 ads, 37 employers) signals strong competition for talent."
+  },
+  "run_notes": {
+    "original_request": "Engineer, Texas",
+    "clarification_questions": [
+      "What type of Engineer are you targeting (e.g. software, data, mechanical)?"
+    ],
+    "user_answers": [
+      "Software Engineer"
+    ],
+    "total_postings_analyzed": 100,
+    "search_retries": 0,
+    "assumptions": [
+      "Adzuna numeric salary fields are treated as annual unless the description indicates a raw hourly/daily/monthly rate.",
+      "Hourly rates are annualised as 40h/week × 52 weeks; daily at 260 days; monthly at 12 months.",
+      "Salaries are converted to USD using static approximate FX rates, not live market rates.",
+      "Skills are detected by keyword/regex matching and merged across spelling variants (e.g. Postgres/PostgreSQL).",
+      "Each posting contributes at most once per skill."
+    ],
+    "limitations": []
+  }
+}

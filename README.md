@@ -1,0 +1,259 @@
+# Talent Market Scout Agent
+
+An agentic AI workflow that turns a one-line hiring request (e.g. *"Data Analyst, Bangalore"*) into a grounded, structured **Talent Market Brief** built from **live Adzuna job postings**.
+
+Built with **LangGraph**, **LangChain**, **Pydantic** and an **OpenAI-compatible LLM API**. Python does the statistics; the LLM does the interpretation and tool calling.
+
+---
+
+## Problem statement
+
+Recruiters and hiring managers need a fast, evidence-based read on a talent market: how many roles exist, who is hiring, what they pay, and which skills are in demand. Manually searching job boards is slow and inconsistent. This agent automates the loop end-to-end while staying honest about data gaps.
+
+---
+
+## Key features
+
+- **Real jobs data** via the free Adzuna Jobs API, wrapped as a LangChain `@tool` and bound to the LLM for genuine tool calling.
+- **Explicit LangGraph `StateGraph`** with a typed `TypedDict` state and two conditional edges.
+- **Human-in-the-loop clarification** using `interrupt()` + `Command(resume=...)` and an in-memory `MemorySaver` checkpointer on a stable `thread_id`.
+- **Bounded broadening**: if too few postings are found, the search widens automatically — at most **2 retries** — then proceeds and discloses the limitation.
+- **Batched, three-dimensional analysis**: demand & volume, compensation, and skills. Postings are processed in batches of ≤ 200 and merged.
+- **Structured output only**: the final brief is a validated Pydantic model, saved as both `brief.json` and `brief.md`.
+- **Graceful degradation**: works without an LLM key (deterministic analysis), and never crashes on empty results, rate limits, timeouts, malformed responses, or missing salaries.
+
+---
+
+## Demo (sample runs included)
+
+| Scenario | Request | Behaviour |
+|---|---|---|
+| Clear | `Data Analyst, Bangalore` | No interruption → search → analysis → brief |
+| Ambiguous | `Engineer, Texas` | Pauses, asks 1 targeted question → resumes as *Software Engineer* → brief |
+
+Outputs live in `samples/data_analyst_bangalore/` and `samples/engineer_texas/` (each with `brief.json`, `brief.md`; the ambiguous run also has `clarification.json` / `clarification.md`).
+
+---
+
+## Tech stack
+
+`Python 3.11` · `LangGraph` · `LangChain` · `langchain-openai` · `Pydantic v2` · `python-dotenv` · `requests` · `pytest` · optional `Streamlit`
+
+---
+
+## Architecture
+
+```mermaid
+flowchart TD
+    START([START]) --> P[parse_request]
+    P -->|Request clear?| C{is_clear?}
+    C -->|yes| S[search_jobs]
+    C -->|no| Q[request_clarification\ninterrupt + resume]
+    Q --> S
+    S --> E[evaluate_postings\ndedupe + count]
+    E -->|Enough postings?| D{enough?}
+    D -->|no, retries < 2| S
+    D -->|yes / retries exhausted| A[analyze_market\nbatch + merge]
+    A --> R[generate_report\nPydantic + save]
+    R --> END([END])
+```
+
+ASCII equivalent:
+
+```
+START → parse_request ──(clear?)──┬─yes→ search_jobs ─→ evaluate_postings ─(enough?)─┬─yes→ analyze_market → generate_report → END
+                                 └─no→ clarify(interrupt) ─┘                        └─no (≤2)→ search_jobs
+```
+
+### State (`app/state.py`)
+
+`user_request`, `job_title`, `location`, `is_clear`, `clarification_questions`, `user_answers`, `search_params`, `raw_postings`, `deduped_postings`, `search_retries`, `enough_postings`, `analysis`, `brief`, `run_notes`, `error`, `final_message`, `output_dir`.
+
+### The two conditional edges
+
+1. **Request clear?** — `route_after_parse` sends a specific request straight to search; an ambiguous one to `request_clarification`, which pauses.
+2. **Enough postings?** — `route_after_evaluate` sends results to analysis when there are at least `MIN_POSTINGS`, otherwise back to search with a broadened query; after `MAX_SEARCH_RETRIES` it continues anyway and records the limitation.
+
+### Why LangGraph instead of a chain?
+
+A chain is linear. This task needs **branching** (clarify or not), **cycles with a hard retry cap** (broaden → retry), **paused state** (human answers), and **resumability** on the same thread. LangGraph models all of that explicitly, and the graph is easy to reason about and demo.
+
+---
+
+## Project structure
+
+```
+.
+├── app/
+│   ├── __init__.py
+│   ├── config.py        # env + Adzuna country/currency + FX assumptions
+│   ├── state.py         # TypedDict AgentState
+│   ├── schemas.py       # Pydantic models (ParsedRequest, MarketBrief, ...)
+│   ├── llm.py           # OpenAI-compatible LLM factory (returns None w/o key)
+│   ├── tools.py         # Adzuna search + LangChain @tool
+│   ├── analysis.py      # dedupe, salary normalisation, skills, batching
+│   ├── nodes.py         # graph nodes + conditional routers
+│   ├── graph.py         # StateGraph + MemorySaver
+│   ├── report.py        # Pydantic brief build + JSON/Markdown save
+│   └── main.py          # CLI (interactive + scripted answers)
+├── tests/
+│   └── test_core.py     # 22 mocked tests
+├── samples/
+│   ├── data_analyst_bangalore/
+│   └── engineer_texas/
+├── requirements.txt
+├── .env.example
+├── .gitignore
+└── README.md
+```
+
+---
+
+## Setup
+
+```bash
+python -m venv .venv
+# Windows
+.venv\Scripts\activate
+# macOS/Linux
+source .venv/bin/activate
+
+pip install -r requirements.txt
+```
+
+### Environment variables
+
+Copy `.env.example` to `.env` and fill it in:
+
+| Variable | Purpose |
+|---|---|
+| `ADZUNA_APP_ID` | Free Adzuna app id — https://developer.adzuna.com/ |
+| `ADZUNA_APP_KEY` | Free Adzuna app key |
+| `LLM_API_KEY` | API key for any OpenAI-compatible endpoint |
+| `LLM_BASE_URL` | e.g. `https://opencode.ai/inference/openai/v1` |
+| `LLM_MODEL` | e.g. `deepseek-v4.1-flash-free` |
+| `MIN_POSTINGS` | Default `10` — "enough" threshold |
+| `BATCH_SIZE` | Default `200` |
+| `MAX_SEARCH_RETRIES` | Default `2` |
+
+The LLM layer is provider-agnostic: OpenCode, OpenRouter, OpenAI, or Gemini's OpenAI bridge all work by changing those three `LLM_*` values. **No code changes required.**
+
+> Without `LLM_API_KEY` the agent still runs end-to-end using real Adzuna data and deterministic analysis. The LLM adds request parsing/tool-calling and narrative interpretation when a key is present.
+
+Quick LLM connectivity check (after adding your key):
+
+```bash
+python -c "from app.llm import get_llm; m=get_llm(); print(m.invoke('Reply OK').content if m else 'No LLM key set')"
+```
+
+---
+
+## Run
+
+### Clear request
+
+```bash
+python -m app.main --request "Data Analyst, Bangalore" --thread clear-1 \
+  --output-dir samples/data_analyst_bangalore
+```
+
+### Ambiguous request (interactive)
+
+```bash
+python -m app.main --request "Engineer, Texas" --thread amb-1 \
+  --output-dir samples/engineer_texas
+```
+
+The CLI prints the clarification question(s); type answers; it resumes on the same `thread_id` and writes the brief.
+
+### Ambiguous request (non-interactive / repeatable)
+
+```bash
+python -m app.main --request "Engineer, Texas" --thread amb-1 \
+  --output-dir samples/engineer_texas --answers "Software Engineer"
+```
+
+`MemorySaver` is in-memory by design, so the pause/resume happens inside a single process. The CLI handles this loop automatically.
+
+### Outputs
+
+Each run writes to `--output-dir`:
+
+- `brief.json` — the validated `MarketBrief`
+- `brief.md` — a human-readable version
+
+---
+
+## Tests
+
+```bash
+pytest -q
+```
+
+The suite is fully mocked (no live API, no LLM key needed) and covers: parsing, routing, deduplication, salary normalisation (hourly/annual/missing), skill-variant merging, >200-posting batching, the retry cap, Adzuna success/rate-limit/missing-credential handling, Pydantic validation, empty input, and JSON + Markdown generation.
+
+---
+
+## How the analysis works
+
+**1. Demand & volume** — unique postings, recency (7/30-day counts, median age), top employers.
+
+**2. Compensation** — `%` disclosing pay, median, middle 50% (p25–p75). Every value is normalised to **annual USD**:
+- explicit hourly/daily/monthly rates are annualised (40h × 52w, 260d, 12m);
+- raw-looking small rates are annualised, large values are trusted as already annualised (Adzuna annualises its fields);
+- currencies are converted with a documented static FX table.
+
+**3. Skills** — keyword/regex detection with a synonym map (`Postgres`/`PostgreSQL`, `JS`/`JavaScript`, …), counted **once per posting**, merged across batches.
+
+Postings are processed in batches of ≤ 200 and merged, so memory stays flat and no raw postings are ever sent to the LLM — only a compact aggregate digest.
+
+---
+
+## Edge cases handled
+
+> 200 postings (batched) · 0/very few postings (proceed + disclose) · duplicates (dedupe by id, then hash fallback) · vague titles / missing locations (clarify) · incomplete answers (fallback refinement) · missing salaries (excluded, % disclosed reported) · mixed hourly/annual (annualised) · mixed currencies (FX to USD) · API rate limits (429), timeouts, connection errors, malformed JSON (captured as `error`, run continues) · invalid LLM output (validated, falls back to deterministic).
+
+---
+
+## Design decisions (interview notes)
+
+- **LangGraph over a chain**: branching, a capped retry loop, and pause/resume are first-class.
+- **`interrupt()` + `Command(resume=...)` + `MemorySaver`**: the graph genuinely stops mid-run and continues on the same `thread_id`; no re-fetch, no lost answers.
+- **Tool calling**: the Adzuna call is a bound `@tool`; the LLM decides the arguments. A direct-call fallback keeps the run alive if the model can't call tools.
+- **Python for maths, LLM for language**: counts/percentiles are computed deterministically, and every number the LLM cites is checked against the real count set — the report can't invent statistics.
+- **Structured output**: `with_structured_output(PydanticModel)` plus a final `MarketBrief` validation; free-text parsing is never used.
+- **Graceful degradation**: missing key/API/LLM errors reduce capability, never crash the run.
+
+---
+
+## Known limitations
+
+- Free Adzuna tier has call quotas; heavy use may hit rate limits.
+- Adzuna salary coverage is partial in some markets; the band is only as good as disclosed data.
+- FX rates are static approximations, not live.
+- Skill detection is keyword/regex based (fast and transparent, but not semantic).
+- `MemorySaver` is in-process; cross-process resume would need a persistent checkpointer (e.g. SQLite).
+- "Enough postings" and hiring-outlook heuristics are simple thresholds, not a trained model.
+
+---
+
+## Future improvements
+
+Persistent checkpointer · live FX feed · semantic skill extraction / embeddings · LLM-authored per-batch summaries · caching · a scheduled market-drift monitor · multi-country comparison · authentication for the UI.
+
+---
+
+## Security
+
+`.gitignore` excludes `.env`, `*.pdf`, virtualenvs, caches and generated outputs. **No credentials are committed.** Never share your `.env` or the assessment PDF.
+
+---
+
+## Optional UI (Streamlit)
+
+```bash
+pip install -r requirements-ui.txt
+streamlit run app/ui.py
+```
+
+The UI mirrors the CLI: enter a request, answer any clarification questions, then view and download the brief.
