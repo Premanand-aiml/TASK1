@@ -19,7 +19,7 @@ from typing import Any
 import requests
 from langchain_core.tools import tool
 
-from app.config import Settings, get_settings, infer_country
+from app.config import Settings, get_settings, infer_country_with_status
 
 ADZUNA_BASE = "https://api.adzuna.com/v1/api/jobs"
 DEFAULT_TIMEOUT = 15
@@ -73,7 +73,7 @@ def adzuna_search(
             "currency": "",
         }
 
-    country, currency = infer_country(where or what)
+    country, currency, country_matched = infer_country_with_status(where or what)
     results_per_page = max(1, min(int(results_per_page), MAX_RESULTS_PER_PAGE))
     max_pages = max(1, int(max_pages))
 
@@ -135,6 +135,7 @@ def adzuna_search(
         "error": error,
         "country": country,
         "currency": currency,
+        "country_matched": country_matched,
     }
 
 

@@ -29,6 +29,8 @@ from app.config import (
     MONTHS_PER_YEAR,
     REPORTING_CURRENCY,
     WEEKS_PER_YEAR,
+    from_usd,
+    normalize_currency,
 )
 
 # ---------------------------------------------------------------------------
@@ -233,6 +235,21 @@ SKILL_PATTERNS: dict[str, list[str]] = {
     "GraphQL": [r"\bgraphql\b"],
     "Linux": [r"\blinux\b"],
     "Agile": [r"\bagile\b"],
+    # Cross-domain / non-tech skills for broader role coverage
+    "Project Management": [r"\bproject\s+management\b"],
+    "Communication": [r"\bcommunication\b"],
+    "Leadership": [r"\bleadership\b"],
+    "Customer Service": [r"\bcustomer\s+service\b", r"\bcustomer\s+support\b"],
+    "Sales": [r"\bsales\b", r"\bbusiness\s+development\b"],
+    "Marketing": [r"\bmarketing\b", r"\bdigital\s+marketing\b"],
+    "CRM": [r"\bcrm\b"],
+    "Financial Analysis": [r"\bfinancial\s+analysis\b", r"\bfinancial\s+modeling\b"],
+    "Accounting": [r"\baccounting\b", r"\bbookkeeping\b"],
+    "Operations": [r"\boperations\b"],
+    "Supply Chain": [r"\bsupply\s+chain\b"],
+    "Healthcare": [r"\bhealthcare\b", r"\bpatient\s+care\b"],
+    "Nursing": [r"\bnursing\b", r"\bregistered\s+nurse\b"],
+    "Compliance": [r"\bcompliance\b"],
 }
 _COMPILED_SKILLS: dict[str, re.Pattern[str]] = {
     skill: re.compile("|".join(patterns), re.IGNORECASE)
@@ -271,6 +288,7 @@ def _empty_accumulator() -> dict[str, Any]:
         "undated": 0,
         "salary_mids": [],
         "disclosed": 0,
+        "predicted_salaries": 0,
         "skills": Counter(),
         "sources": Counter(),
     }
@@ -293,8 +311,11 @@ def _accumulate(postings: list[dict[str, Any]], now: datetime) -> dict[str, Any]
         if salary["disclosed"]:
             acc["disclosed"] += 1
             acc["salary_mids"].append(salary["mid_usd"])
+            if posting.get("salary_is_predicted"):
+                acc["predicted_salaries"] += 1
 
-        for skill in extract_skills(posting.get("description") or ""):
+        skill_text = f"{posting.get('title') or ''} {posting.get('description') or ''}"
+        for skill in extract_skills(skill_text):
             acc["skills"][skill] += 1
     return acc
 
@@ -308,6 +329,7 @@ def _merge(accumulators: list[dict[str, Any]]) -> dict[str, Any]:
         merged["undated"] += acc["undated"]
         merged["salary_mids"].extend(acc["salary_mids"])
         merged["disclosed"] += acc["disclosed"]
+        merged["predicted_salaries"] += acc["predicted_salaries"]
         merged["skills"].update(acc["skills"])
         merged["sources"].update(acc["sources"])
     return merged
@@ -317,9 +339,11 @@ def analyze_postings(
     postings: list[dict[str, Any]],
     batch_size: int = 200,
     now: datetime | None = None,
+    target_currency: str = REPORTING_CURRENCY,
 ) -> dict[str, Any]:
     """Analyse any number of postings and return a merged, JSON-safe dict."""
     now = now or datetime.now(timezone.utc)
+    currency = normalize_currency(target_currency)
     unique = dedupe_postings(postings)
     batch_size = max(1, int(batch_size))
     batches = [unique[i : i + batch_size] for i in range(0, len(unique), batch_size)]
@@ -329,7 +353,7 @@ def analyze_postings(
 
     total = merged["count"]
     dated = merged["dated_days_old"]
-    mids = merged["salary_mids"]
+    mids = [from_usd(val, currency) for val in merged["salary_mids"]]
 
     top_employers = [
         {"name": name, "count": count}
@@ -353,14 +377,91 @@ def analyze_postings(
             "undated_postings": merged["undated"],
         },
         "compensation": {
-            "reporting_currency": REPORTING_CURRENCY,
+            "reporting_currency": currency,
             "period": "year",
             "disclosed_count": len(mids),
             "disclosed_pct": round(100.0 * merged["disclosed"] / total, 1) if total else 0.0,
+            "predicted_count": merged["predicted_salaries"],
             "median": round(median(mids), 0) if mids else None,
             "p25": round(percentile(mids, 25), 0) if mids else None,
             "p75": round(percentile(mids, 75), 0) if mids else None,
             "sample_size": len(mids),
         },
         "skills": skills,
+    }
+
+
+def _format_posting_for_llm(posting: dict[str, Any]) -> str:
+    title = (posting.get("title") or "").strip()
+    company = (posting.get("company") or "Unknown").strip()
+    location = (posting.get("location") or "").strip()
+    s_min = posting.get("salary_min")
+    s_max = posting.get("salary_max")
+    sal = f"{s_min}-{s_max} {posting.get('currency', '')}".strip() if (s_min or s_max) else "undisclosed"
+    desc = " ".join((posting.get("description") or "").split())[:180]
+    return f"- {title} | {company} | {location} | pay: {sal} | {desc}"
+
+
+def summarize_batches_with_llm(
+    postings: list[dict[str, Any]],
+    batch_size: int = 200,
+) -> dict[str, Any]:
+    """Pass deduplicated postings to the LLM in <=200-item batches and merge observations.
+
+    Gracefully returns empty observations when no LLM key is configured or on LLM error.
+    """
+    unique = dedupe_postings(postings)
+    if not unique:
+        return {"llm_batches": 0, "themes": [], "extra_skills": [], "salary_notes": []}
+
+    from app.llm import get_llm
+    from app.schemas import BatchInsight
+
+    llm = get_llm()
+    if llm is None:
+        return {"llm_batches": 0, "themes": [], "extra_skills": [], "salary_notes": []}
+
+    batch_size = max(1, int(batch_size))
+    batches = [unique[i : i + batch_size] for i in range(0, len(unique), batch_size)]
+
+    themes: list[str] = []
+    extra_skills: list[str] = []
+    salary_notes: list[str] = []
+    completed_batches = 0
+
+    try:
+        structured = llm.with_structured_output(BatchInsight)
+    except Exception:
+        return {"llm_batches": 0, "themes": [], "extra_skills": [], "salary_notes": []}
+
+    for idx, batch in enumerate(batches, start=1):
+        lines = "\n".join(_format_posting_for_llm(p) for p in batch)
+        prompt = (
+            f"Analyze batch {idx}/{len(batches)} ({len(batch)} job postings). "
+            "Extract 2-4 concise market themes, any notable skills/tools beyond basic coding, "
+            "and a short salary disclosure observation.\n\n"
+            f"Postings:\n{lines}"
+        )
+        try:
+            out = structured.invoke(prompt)
+            if isinstance(out, BatchInsight):
+                completed_batches += 1
+                for item in out.key_themes:
+                    clean = item.strip()
+                    if clean and clean not in themes:
+                        themes.append(clean)
+                for sk in out.additional_skills:
+                    clean = sk.strip()
+                    if clean and clean not in extra_skills:
+                        extra_skills.append(clean)
+                if out.salary_notes and out.salary_notes.strip():
+                    salary_notes.append(out.salary_notes.strip())
+        except Exception:
+            continue
+
+    return {
+        "llm_batches": completed_batches,
+        "themes": themes[:8],
+        "extra_skills": extra_skills[:12],
+        "salary_notes": salary_notes[:4],
     }

@@ -13,6 +13,7 @@ salaries to a single reporting currency.
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -98,7 +99,7 @@ _LOCATION_RULES: list[tuple[tuple[str, ...], tuple[str, str]]] = [
             "new york", "washington", "florida", "illinois", "massachusetts",
             "seattle", "austin", "dallas", "houston", "san francisco",
             "new york city", "nyc", "chicago", "boston", "atlanta", "denver",
-            "los angeles", "remote",
+            "los angeles",
         ),
         ("us", "USD"),
     ),
@@ -134,21 +135,35 @@ _LOCATION_RULES: list[tuple[tuple[str, ...], tuple[str, str]]] = [
     (("new zealand", "auckland", "wellington"), ("nz", "NZD")),
     # Brazil
     (("brazil", "sao paulo", "rio de janeiro"), ("br", "BRL")),
+    # Switzerland
+    (("switzerland", "zurich", "geneva", "basel"), ("ch", "CHF")),
+    # Spain / Italy / Poland / Mexico (other Adzuna endpoints)
+    (("spain", "madrid", "barcelona"), ("es", "EUR")),
+    (("italy", "milan", "rome"), ("it", "EUR")),
+    (("poland", "warsaw", "krakow"), ("pl", "PLN")),
+    (("mexico", "mexico city", "monterrey", "guadalajara"), ("mx", "MXN")),
 ]
 
 _DEFAULT_COUNTRY = ("us", "USD")
+_IGNORED_LOCATION_TOKENS = re.compile(
+    r"\b(?:remote|hybrid|on-site|onsite|full-time|fulltime|part-time|contract|"
+    r"usd|inr|gbp|eur|cad|aud|sgd|nzd|zar|brl|mxn|pln|chf)\b",
+    re.IGNORECASE,
+)
 
 
-def infer_country(location: str) -> tuple[str, str]:
-    """Return ``(adzuna_country_code, currency_code)`` for a free-text location.
+def infer_country_with_status(location: str) -> tuple[str, str, bool]:
+    """Return ``(adzuna_country_code, currency_code, matched_known_location)``.
 
-    Falls back to the United States / USD when nothing matches, so a vague
-    location never crashes a run.
+    Strips work-mode/currency noise (e.g. ``remote``, ``INR``) before matching
+    so inputs like ``Remote, India`` route to India rather than defaulting.
     """
-    text = (location or "").lower()
+    cleaned = _IGNORED_LOCATION_TOKENS.sub(" ", (location or "").lower())
+    text = " ".join(cleaned.split())
     # Prefer the longest matching keyword to avoid "us" matching inside "austin".
     best_len = -1
     best: tuple[str, str] = _DEFAULT_COUNTRY
+    matched = False
     for keywords, target in _LOCATION_RULES:
         for kw in keywords:
             # Word-boundary-ish check: short codes like "us"/"uk" must stand alone.
@@ -159,7 +174,18 @@ def infer_country(location: str) -> tuple[str, str]:
             if hit and len(kw) > best_len:
                 best_len = len(kw)
                 best = target
-    return best
+                matched = True
+    return best[0], best[1], matched
+
+
+def infer_country(location: str) -> tuple[str, str]:
+    """Return ``(adzuna_country_code, currency_code)`` for a free-text location.
+
+    Falls back to the United States / USD when nothing matches, so a vague
+    location never crashes a run.
+    """
+    country, currency, _ = infer_country_with_status(location)
+    return country, currency
 
 
 # Approximate FX rates to USD, used ONLY to place salaries on one scale.
@@ -181,6 +207,35 @@ FX_TO_USD: dict[str, float] = {
 }
 
 REPORTING_CURRENCY = "USD"
+
+CURRENCY_SYMBOLS: dict[str, str] = {
+    "USD": "$",
+    "INR": "₹",
+    "GBP": "£",
+    "EUR": "€",
+    "CAD": "C$",
+    "AUD": "A$",
+    "SGD": "S$",
+    "NZD": "NZ$",
+    "ZAR": "R",
+    "BRL": "R$",
+    "MXN": "MX$",
+    "PLN": "zł",
+    "CHF": "CHF ",
+}
+
+
+def normalize_currency(code: str | None) -> str:
+    """Return a supported currency code, defaulting to ``REPORTING_CURRENCY``."""
+    clean = (code or "").strip().upper()
+    return clean if clean in FX_TO_USD else REPORTING_CURRENCY
+
+
+def from_usd(amount_usd: float, target_currency: str) -> float:
+    """Convert an annual USD amount into ``target_currency`` via static FX."""
+    code = normalize_currency(target_currency)
+    rate = FX_TO_USD.get(code, 1.0) or 1.0
+    return amount_usd / rate
 
 # Annualisation multipliers (hours/day/year assumptions are documented in notes).
 HOURS_PER_WEEK = 40

@@ -26,6 +26,9 @@ class ParsedRequest(BaseModel):
 
     job_title: str = Field(description="Normalised job title, e.g. 'Data Analyst'.")
     location: str = Field(description="City/region/country, e.g. 'Bangalore' or 'Texas'.")
+    seniority: str = Field(default="", description="Optional seniority level if stated, e.g. 'Senior'.")
+    work_mode: str = Field(default="", description="Optional work mode if stated: remote, on-site, or hybrid.")
+    preferred_currency: str = Field(default="", description="Optional currency code if stated, e.g. 'INR', 'USD'.")
     is_clear: bool = Field(
         description=(
             "True only when BOTH a specific job title and a usable location are present. "
@@ -99,6 +102,23 @@ class BriefDraft(BaseModel):
     insights: list[Insight] = Field(default_factory=list)
     recommendation: Recommendation
     hiring_outlook: Outlook
+
+
+class BatchInsight(BaseModel):
+    """Structured LLM observations extracted from one <=200-posting batch."""
+
+    key_themes: list[str] = Field(
+        default_factory=list,
+        description="2-4 recurring market patterns across titles, employers, or requirements.",
+    )
+    additional_skills: list[str] = Field(
+        default_factory=list,
+        description="Notable domain skills or tools mentioned in this batch.",
+    )
+    salary_notes: str = Field(
+        default="",
+        description="Brief observation on pay structure or disclosure in this batch.",
+    )
 
 
 # Convenience literals for type hints / docs.

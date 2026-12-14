@@ -37,7 +37,7 @@ Outputs live in `samples/data_analyst_bangalore/` and `samples/engineer_texas/` 
 
 ## Tech stack
 
-`Python 3.11` · `LangGraph` · `LangChain` · `langchain-openai` · `Pydantic v2` · `python-dotenv` · `requests` · `pytest` · optional `Streamlit`
+`Python 3.11` · `LangGraph` · `LangChain` · `langchain-openai` · `Pydantic v2` · `FastAPI` · `Uvicorn` · `python-dotenv` · `requests` · `pytest`
 
 ---
 
@@ -95,13 +95,22 @@ A chain is linear. This task needs **branching** (clarify or not), **cycles with
 │   ├── nodes.py         # graph nodes + conditional routers
 │   ├── graph.py         # StateGraph + MemorySaver
 │   ├── report.py        # Pydantic brief build + JSON/Markdown save
-│   └── main.py          # CLI (interactive + scripted answers)
+│   ├── main.py          # CLI (interactive + scripted answers)
+│   ├── web.py           # FastAPI Web UI server + browser launcher
+│   ├── ui.py            # Optional legacy Streamlit UI
+│   └── static/
+│       └── index.html   # Single-page Web UI dashboard
 ├── tests/
-│   └── test_core.py     # 22 mocked tests
+│   ├── conftest.py      # Ensures repo root is on sys.path for pytest
+│   ├── test_core.py     # 22 mocked core tests
+│   └── test_web_and_polish.py  # Web API + edge-case tests
 ├── samples/
 │   ├── data_analyst_bangalore/
 │   └── engineer_texas/
 ├── requirements.txt
+├── requirements-ui.txt
+├── run_ui.bat           # Windows one-click Web UI launcher
+├── WRITEUP.md           # 1-page architecture & design write-up
 ├── .env.example
 ├── .gitignore
 └── README.md
@@ -152,7 +161,16 @@ python -c "from app.llm import get_llm; m=get_llm(); print(m.invoke('Reply OK').
 
 ## Run
 
-### Clear request
+### Web UI (Recommended — FastAPI + Single-Page Dashboard)
+
+```bash
+pip install -r requirements-ui.txt
+python -m app.web
+```
+
+Or on Windows, double-click **`run_ui.bat`**. This starts the local server at `http://127.0.0.1:8000`, opens it in your browser, visualises the LangGraph routing path, pauses cleanly on `interrupt()` for clarification answers, displays interactive skill/employer charts, and lets you download `brief.json` / `brief.md`.
+
+### Clear request (CLI)
 
 ```bash
 python -m app.main --request "Data Analyst, Bangalore" --thread clear-1 \
@@ -192,7 +210,7 @@ Each run writes to `--output-dir`:
 pytest -q
 ```
 
-The suite is fully mocked (no live API, no LLM key needed) and covers: parsing, routing, deduplication, salary normalisation (hourly/annual/missing), skill-variant merging, >200-posting batching, the retry cap, Adzuna success/rate-limit/missing-credential handling, Pydantic validation, empty input, and JSON + Markdown generation.
+The suite is fully mocked (no live API, no LLM key needed) and covers: parsing (including optional seniority/work-mode/currency), routing, deduplication, salary normalisation (hourly/annual/missing/predicted), skill-variant merging, >200-posting batching, the retry cap, Adzuna success/rate-limit/missing-credential handling, Pydantic validation, confidence threshold enforcement, JSON + Markdown generation, and the FastAPI Web UI endpoints.
 
 ---
 
@@ -224,6 +242,7 @@ Postings are processed in batches of ≤ 200 and merged, so memory stays flat an
 - **Tool calling**: the Adzuna call is a bound `@tool`; the LLM decides the arguments. A direct-call fallback keeps the run alive if the model can't call tools.
 - **Python for maths, LLM for language**: counts/percentiles are computed deterministically, and every number the LLM cites is checked against the real count set — the report can't invent statistics.
 - **Structured output**: `with_structured_output(PydanticModel)` plus a final `MarketBrief` validation; free-text parsing is never used.
+- **Confidence thresholds (`app/report.py`)**: `High` (>= 30 supporting postings), `Medium` (10–29 postings), and `Low` (< 10 postings), enforced deterministically even when the LLM writes the narrative.
 - **Graceful degradation**: missing key/API/LLM errors reduce capability, never crash the run.
 
 ---
@@ -251,11 +270,11 @@ Persistent checkpointer · live FX feed · semantic skill extraction / embedding
 
 ---
 
-## Optional UI (Streamlit)
+## Optional Legacy UI (Streamlit)
 
 ```bash
 pip install -r requirements-ui.txt
 streamlit run app/ui.py
 ```
 
-The UI mirrors the CLI: enter a request, answer any clarification questions, then view and download the brief.
+The recommended UI is `python -m app.web` (FastAPI), while `app/ui.py` remains available as a minimal Streamlit fallback.

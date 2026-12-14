@@ -21,11 +21,15 @@ class AgentState(TypedDict, total=False):
     user_request: str            # raw text the user typed
     job_title: str               # normalised title, e.g. "Data Analyst"
     location: str                # normalised location, e.g. "Bangalore"
+    seniority: str               # optional detail, e.g. "Senior", "Junior"
+    work_mode: str               # optional detail, e.g. "remote", "on-site", "hybrid"
+    preferred_currency: str      # optional requested currency, e.g. "INR", "USD"
     is_clear: bool               # True when title + location are unambiguous
     clarification_questions: list[str]  # 1-3 targeted questions when ambiguous
     user_answers: list[str]      # answers returned by Command(resume=...)
 
     # --- Retrieval --------------------------------------------------------
+    search_plan: dict[str, Any]        # drafted plan (title variants, location, dates, target)
     search_params: dict[str, Any]      # current Adzuna query (what/where/country/...)
     raw_postings: list[dict[str, Any]]
     deduped_postings: list[dict[str, Any]]

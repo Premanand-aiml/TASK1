@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.store.base import BaseStore
+from langgraph.store.memory import InMemoryStore
 
 from app.nodes import (
     analyze_market,
@@ -28,8 +30,11 @@ from app.nodes import (
 from app.state import AgentState
 
 
-def build_graph(checkpointer: MemorySaver | None = None):
-    """Compile the agent graph. A fresh ``MemorySaver`` is created if none is given."""
+def build_graph(
+    checkpointer: MemorySaver | None = None,
+    store: BaseStore | None = None,
+):
+    """Compile the agent graph with checkpointer and long-term Store."""
     builder = StateGraph(AgentState)
 
     builder.add_node("parse_request", parse_request)
@@ -61,9 +66,12 @@ def build_graph(checkpointer: MemorySaver | None = None):
     builder.add_edge("analyze_market", "generate_report")
     builder.add_edge("generate_report", END)
 
-    return builder.compile(checkpointer=checkpointer or MemorySaver())
+    return builder.compile(
+        checkpointer=checkpointer or MemorySaver(),
+        store=store or InMemoryStore(),
+    )
 
 
-# Default compiled graph with an in-memory checkpointer. ``main.py`` reuses it so
-# a paused run (same thread_id) resumes exactly where it stopped.
-graph = build_graph()
+# Default compiled graph with an in-memory checkpointer + Store.
+default_store = InMemoryStore()
+graph = build_graph(store=default_store)

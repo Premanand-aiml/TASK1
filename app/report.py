@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from app.analysis import analyze_postings  # noqa: F401  (re-exported for callers)
-from app.config import Settings, get_settings
+from app.config import CURRENCY_SYMBOLS, REPORTING_CURRENCY, Settings, get_settings
 from app.schemas import (
     BriefDraft,
     Confidence,
@@ -29,10 +29,11 @@ from app.schemas import (
 # ---------------------------------------------------------------------------
 # Small formatting helpers
 # ---------------------------------------------------------------------------
-def _money(value: float | int | None) -> str:
+def _money(value: float | int | None, currency: str = REPORTING_CURRENCY) -> str:
     if value is None:
         return "n/a"
-    return f"${value:,.0f}"
+    symbol = CURRENCY_SYMBOLS.get((currency or REPORTING_CURRENCY).upper(), f"{currency} ")
+    return f"{symbol}{value:,.0f}"
 
 
 def _confidence(n: int) -> Confidence:
@@ -44,12 +45,13 @@ def _confidence(n: int) -> Confidence:
 
 
 def _salary_band(comp: dict[str, Any]) -> str:
+    ccy = comp.get("reporting_currency") or REPORTING_CURRENCY
     p25, p75, median = comp.get("p25"), comp.get("p75"), comp.get("median")
     if median is None:
         return "Insufficient salary data to recommend a band"
     if p25 is not None and p75 is not None:
-        return f"{_money(p25)} – {_money(p75)} per year (USD; median {_money(median)})"
-    return f"around {_money(median)} per year (USD)"
+        return f"{_money(p25, ccy)} – {_money(p75, ccy)} per year ({ccy}; median {_money(median, ccy)})"
+    return f"around {_money(median, ccy)} per year ({ccy})"
 
 
 def _outlook(total: int, comp: dict[str, Any], unique_employers: int, settings: Settings) -> Outlook:
@@ -127,12 +129,13 @@ def deterministic_draft(state: dict[str, Any], analysis: dict[str, Any], setting
 
     # 4) Compensation
     disclosed = comp.get("disclosed_count", 0)
+    ccy = comp.get("reporting_currency") or REPORTING_CURRENCY
     if comp.get("median") is not None:
         insights.append(
             Insight(
                 description=(
-                    f"Median advertised pay is {_money(comp['median'])} per year "
-                    f"(middle 50%: {_money(comp.get('p25'))}–{_money(comp.get('p75'))}), "
+                    f"Median advertised pay is {_money(comp['median'], ccy)} per year ({ccy}) "
+                    f"(middle 50%: {_money(comp.get('p25'), ccy)}–{_money(comp.get('p75'), ccy)}), "
                     f"based on {disclosed} postings that disclose salary "
                     f"({comp.get('disclosed_pct', 0)}% of all postings)."
                 ),
@@ -210,14 +213,17 @@ def _llm_draft(state: dict[str, Any], analysis: dict[str, Any]) -> BriefDraft | 
         "demand": analysis.get("demand"),
         "compensation": analysis.get("compensation"),
         "skills": analysis.get("skills", [])[:10],
+        "llm_batch_observations": analysis.get("llm_batch_analysis", {}),
         "allowed_posting_counts": sorted(allowed),
     }
     prompt = (
         "You are a labour-market analyst. Using ONLY the JSON digest below, write a concise "
         "market brief draft. Rules:\n"
         "- summary: 2-3 sentences.\n"
+        "- Use the exact currency in compensation.reporting_currency when mentioning salary figures.\n"
         "- insights: 3-6 findings. Each 'posting_count' MUST be copied from "
-        "'allowed_posting_counts' — never invent a number. Mark confidence High/Medium/Low.\n"
+        "'allowed_posting_counts' — never invent a number. Mark confidence using: "
+        "High (>=30 postings), Medium (10-29 postings), Low (<10 postings).\n"
         "- recommendation: suggested job title, salary band, top skills.\n"
         "- hiring_outlook.verdict must be one of: Favourable, Competitive, Hard to fill. "
         "Give a one-line reason.\n"
@@ -239,11 +245,23 @@ def _sanitise(draft: BriefDraft, base: BriefDraft, analysis: dict[str, Any]) -> 
     insights_ok = bool(draft.insights) and all(
         0 <= i.posting_count <= total and i.posting_count in allowed for i in draft.insights
     )
+    normalized_insights = (
+        [
+            Insight(
+                description=i.description,
+                confidence=_confidence(i.posting_count),
+                posting_count=i.posting_count,
+            )
+            for i in draft.insights
+        ]
+        if insights_ok
+        else base.insights
+    )
     summary_ok = bool(draft.summary and len(draft.summary.strip()) >= 20)
 
     return BriefDraft(
         summary=draft.summary if summary_ok else base.summary,
-        insights=draft.insights if insights_ok else base.insights,
+        insights=normalized_insights,
         # Recommendation numbers must stay grounded, so always take the base.
         recommendation=base.recommendation,
         hiring_outlook=draft.hiring_outlook,
@@ -269,18 +287,32 @@ def build_run_notes(state: dict[str, Any], analysis: dict[str, Any], settings: S
         limitations.append(
             f"Only {comp.get('disclosed_pct', 0)}% of postings disclose compensation, so the salary band is partial."
         )
+    if comp.get("predicted_count"):
+        limitations.append(
+            f"{comp['predicted_count']} salary figure(s) are Adzuna-predicted estimates rather than employer-disclosed pay."
+        )
     if demand.get("undated_postings"):
         limitations.append(f"{demand['undated_postings']} postings had no usable publish date and were excluded from recency stats.")
+    fallback_note = (state.get("search_params") or {}).get("location_fallback_note")
+    if fallback_note:
+        limitations.append(fallback_note)
     if state.get("error"):
         limitations.append(f"Data-source note: {state['error']}")
 
+    ccy = comp.get("reporting_currency") or REPORTING_CURRENCY
+    llm_batches = (analysis.get("llm_batch_analysis") or {}).get("llm_batches", 0)
     assumptions = [
+        "Confidence thresholds: High (>=30 supporting postings), Medium (10-29), Low (<10).",
         "Adzuna numeric salary fields are treated as annual unless the description indicates a raw hourly/daily/monthly rate.",
         "Hourly rates are annualised as 40h/week × 52 weeks; daily at 260 days; monthly at 12 months.",
-        "Salaries are converted to USD using static approximate FX rates, not live market rates.",
+        f"Salaries are normalised to annual {ccy} using static approximate FX rates, not live market rates.",
         "Skills are detected by keyword/regex matching and merged across spelling variants (e.g. Postgres/PostgreSQL).",
         "Each posting contributes at most once per skill.",
     ]
+    if llm_batches:
+        assumptions.append(
+            f"Raw postings were also analysed by the LLM in {llm_batches} batch(es) of <=200 for qualitative themes and additional skills."
+        )
 
     return RunNotes(
         original_request=state.get("user_request", ""),

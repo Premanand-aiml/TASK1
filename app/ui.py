@@ -8,7 +8,14 @@ survives Streamlit's reruns and resumes on the same ``thread_id``.
 
 from __future__ import annotations
 
+import sys
 import uuid
+from pathlib import Path
+
+# Ensure project root is importable when launched via `streamlit run app/ui.py`.
+_ROOT = Path(__file__).resolve().parent.parent
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 
 import streamlit as st
 from langgraph.types import Command
@@ -36,6 +43,7 @@ request = st.text_input("Hiring request", value="Data Analyst, Bangalore")
 output_dir = st.text_input("Output folder", value="outputs/ui")
 
 if st.button("Run analysis", type="primary"):
+    st.session_state.thread_id = f"ui-{uuid.uuid4().hex[:8]}"
     with st.spinner("Fetching live postings and analysing..."):
         st.session_state.result = st.session_state.graph.invoke(
             {"user_request": request, "search_retries": 0, "output_dir": output_dir},
